@@ -1,4 +1,4 @@
-# ESP32 Passive Drone & OcuSync RF Detector
+# esp32-drone-detector
 
 A strictly **passive, receive-only** 2.4 GHz drone detector built for cheap classic ESP32 development boards (`ESP-WROOM-32D` + `CH340`, ~£4) with **zero external SDR hardware**.
 
@@ -75,8 +75,8 @@ Tested on **Binghe `ESP-WROOM-32D` (`ESP32-D0WD-V3`, 4 MB flash, `CH340` UART)**
 ### 1. Clone with Submodules
 
 ```bash
-git clone --recurse-submodules <YOUR_REPO_URL>
-cd esp32detector
+git clone --recurse-submodules https://github.com/dougofredo/esp32-drone-detector.git
+cd esp32-drone-detector
 ```
 
 *(If you already cloned without `--recurse-submodules`, run `git submodule update --init --recursive`.)*
