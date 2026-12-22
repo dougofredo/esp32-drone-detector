@@ -1,0 +1,30 @@
+menu "OcuSync SDR Detector (Phase 2)"
+
+    config OCUSYNC_LED_GPIO
+        int "Status LED GPIO pin (-1 to disable)"
+        range -1 33
+        default 2
+        help
+            GPIO connected to the on-board blue LED (GPIO2 on Binghe ESP-WROOM-32D).
+
+    config OCUSYNC_LED_ACTIVE_HIGH
+        bool "Status LED is active-high"
+        default y
+
+    config OCUSYNC_CAPTURES_PER_FREQ
+        int "I/Q snapshots per frequency per sweep"
+        range 1 16
+        default 4
+        help
+            Number of 1.024 ms 16 MS/s I/Q snapshots analyzed on each 2.4 GHz center
+            before hopping to the next frequency.
+
+    config OCUSYNC_MIN_HITS_CONFIRM
+        int "Consecutive/sweep hits required to confirm alert"
+        range 1 4
+        default 1
+        help
+            Set to 2 if your RF environment has heavy impulse noise and you want
+            extra confirmation before alerting.
+
+endmenu

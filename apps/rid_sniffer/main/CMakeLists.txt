@@ -1,0 +1,19 @@
+idf_component_register(
+    SRCS
+        "main.c"
+        "wifi_sniffer.c"
+        "ble_scanner.c"
+        "led_status.c"
+        "serial_cli.c"
+    INCLUDE_DIRS
+        "."
+    REQUIRES
+        odid_parser
+        esp_wifi
+        esp_event
+        esp_netif
+        esp_timer
+        nvs_flash
+        bt
+        driver
+)

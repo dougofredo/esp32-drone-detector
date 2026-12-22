@@ -1,0 +1,19 @@
+# ESP-IDF build outputs
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+dependencies.lock
+
+# Host unit test build outputs
+tests/build/
+
+# Captured logs
+*.ndjson
+
+# Python / OS / IDE
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.idea/

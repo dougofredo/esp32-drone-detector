@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ESP32 Drone Detector — WebSerial Viewer</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --panel: #161b22;
+    --border: #30363d;
+    --text: #e6edf3;
+    --muted: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --amber: #d29922;
+    --cyan: #39c5cf;
+    --purple: #bc8cff;
+    --red: #f85149;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 20px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.45;
+  }
+  header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  h1 {
+    margin: 0;
+    font-size: 1.25rem;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .pill {
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .pill.live { color: var(--green); border-color: var(--green); background: rgba(63,185,80,0.12); }
+  .pill.rx   { color: var(--cyan); border-color: rgba(57,197,207,0.5); }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  select, button {
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 7px 12px;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  button.primary { background: #1f6feb; border-color: #388bfd; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #388bfd; }
+  button.danger { border-color: rgba(248,81,73,0.5); color: #ff7b72; }
+
+  .stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .stat-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  .stat-label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .stat-value { font-size: 1.35rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 16px;
+    overflow: hidden;
+  }
+  .panel-hdr {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.88rem;
+    font-weight: 600;
+  }
+  .table-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.84rem;
+    font-variant-numeric: tabular-nums;
+  }
+  th, td {
+    text-align: left;
+    padding: 9px 12px;
+    border-bottom: 1px solid rgba(48,54,61,0.6);
+    white-space: nowrap;
+  }
+  th { color: var(--muted); font-weight: 600; font-size: 0.75rem; text-transform: uppercase; }
+  tr.stale { opacity: 0.5; }
+  tr.fresh { background: rgba(63,185,80,0.05); }
+
+  .src-badge {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .src-wifi_rid   { background: rgba(63,185,80,0.18); color: var(--green); }
+  .src-ble_rid    { background: rgba(57,197,207,0.18); color: var(--cyan); }
+  .src-dji_wifi   { background: rgba(210,153,34,0.2); color: var(--amber); }
+  .src-ocusync_rf { background: rgba(188,140,255,0.2); color: var(--purple); }
+
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .rssi-cell { display: flex; align-items: center; gap: 8px; }
+  .rssi-bar-bg {
+    width: 68px;
+    height: 8px;
+    background: #21262d;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .rssi-bar-fill { height: 100%; border-radius: 4px; transition: width 0.2s; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  #log {
+    height: 210px;
+    overflow-y: auto;
+    padding: 10px 14px;
+    margin: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.78rem;
+    color: #c9d1d9;
+    background: #0b0f14;
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+  .warn-banner {
+    display: none;
+    background: rgba(210,153,34,0.14);
+    border: 1px solid var(--amber);
+    color: #f0c96d;
+    padding: 10px 14px;
+    border-radius: 8px;
+    margin-bottom: 14px;
+    font-size: 0.86rem;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>
+    ESP32 Drone Detector
+    <span class="pill rx">Passive RX Only</span>
+    <span id="connBadge" class="pill">Disconnected</span>
+  </h1>
+  <div class="controls">
+    <select id="baudSelect" title="CH340 UART Baud Rate">
+      <option value="115200" selected>115200 baud (Phase 1)</option>
+      <option value="921600">921600 baud</option>
+      <option value="1000000">1000000 baud (Phase 2)</option>
+    </select>
+    <button id="btnConnect" class="primary">Connect CH340</button>
+    <button id="btnStatus" disabled>Query Status</button>
+    <button id="btnVerbose" disabled title="Phase 2 SDR: toggle live per-channel RF metrics">SDR Verbose</button>
+    <button id="btnClear">Clear</button>
+    <button id="btnDemo" title="Inject sample NDJSON frames to test the UI">Simulate Demo</button>
+    <button id="btnExport">Export NDJSON</button>
+  </div>
+</header>
+
+<div id="noSerialBanner" class="warn-banner">
+  WebSerial API is not available in this browser. Open <code>tools/viewer.html</code> in
+  <strong>Google Chrome</strong>, <strong>Edge</strong>, or <strong>Brave</strong> to connect directly
+  to your CH340 USB-Serial port (you can still click <em>Simulate Demo</em> to preview the UI).
+</div>
+
+<section class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Active Drones (&le;10s)</div>
+    <div id="statActive" class="stat-value">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Total Tracked</div>
+    <div id="statTotal" class="stat-value">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Strongest RSSI</div>
+    <div id="statRssi" class="stat-value">&mdash;</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">NDJSON Events</div>
+    <div id="statEvents" class="stat-value">0</div>
+  </div>
+  <div class="stat-card">
+    <div class="stat-label">Radio Info</div>
+    <div id="statRadio" class="stat-value" style="font-size:0.9rem;font-weight:500;">Idle</div>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-hdr">
+    <span>Detected Drones</span>
+    <span style="font-size:0.76rem;color:var(--muted);">Green highlight = heard in last 10s</span>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Drone ID / SSID</th>
+          <th>Operator ID</th>
+          <th>MAC</th>
+          <th>Ch</th>
+          <th>RSSI</th>
+          <th>Drone Position</th>
+          <th>Alt (m)</th>
+          <th>Speed (m/s)</th>
+          <th>Pilot / Home</th>
+          <th>Age</th>
+        </tr>
+      </thead>
+      <tbody id="droneBody">
+        <tr><td colspan="11" style="text-align:center;color:var(--muted);padding:22px;">
+          Connect to your ESP-WROOM-32D (CH340) at 115200 baud or click <strong>Simulate Demo</strong>.
+        </td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="panel">
+  <div class="panel-hdr">
+    <span>Live Serial Stream (NDJSON)</span>
+    <div class="controls">
+      <button id="btnPauseLog" style="padding:3px 9px;font-size:0.76rem;">Pause Log</button>
+      <button id="btnClearLog" style="padding:3px 9px;font-size:0.76rem;">Clear Log</button>
+    </div>
+  </div>
+  <pre id="log"></pre>
+</section>
+
+<script>
+(() => {
+  const drones = new Map();
+  const rawEvents = [];
+  let port = null;
+  let reader = null;
+  let readableClosed = null;
+  let writer = null;
+  let keepReading = false;
+  let logPaused = false;
+  let eventCount = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  if (!("serial" in navigator)) {
+    $("noSerialBanner").style.display = "block";
+    $("btnConnect").disabled = true;
+  }
+
+  function appendLog(line) {
+    if (logPaused) return;
+    const el = $("log");
+    el.textContent += line + "\n";
+    if (el.textContent.length > 80000) {
+      el.textContent = el.textContent.slice(-50000);
+    }
+    el.scrollTop = el.scrollHeight;
+  }
+
+  function rssiColor(rssi) {
+    if (rssi >= -55) return "#3fb950";
+    if (rssi >= -72) return "#d29922";
+    return "#f85149";
+  }
+
+  function rssiPercent(rssi) {
+    return Math.max(4, Math.min(100, Math.round(((rssi + 100) / 70) * 100)));
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;"
+    }[c]));
+  }
+
+  function formatCoordLink(lat, lon) {
+    if (lat === null || lat === undefined || lon === null || lon === undefined) return "—";
+    const la = Number(lat).toFixed(5);
+    const lo = Number(lon).toFixed(5);
+    const url = `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=16/${la}/${lo}`;
+    return `<a href="${url}" target="_blank" rel="noopener">${la}, ${lo}</a>`;
+  }
+
+  function handleJsonLine(line) {
+    const trimmed = line.trim();
+    if (!trimmed) return;
+    appendLog(trimmed);
+    if (!trimmed.startsWith("{")) return;
+
+    let obj;
+    try {
+      obj = JSON.parse(trimmed);
+    } catch {
+      return;
+    }
+
+    if (obj.event === "status") {
+      $("statRadio").textContent =
+        `CH ${obj.wifi_ch} | Wi-Fi ${obj.wifi_mgmt} | BLE ${obj.ble_adv}`;
+      return;
+    }
+    if (obj.event === "ready") {
+      $("statRadio").textContent = `${obj.firmware} (${obj.chip})`;
+      return;
+    }
+    if (!obj.source || !obj.mac) return;
+
+    eventCount++;
+    rawEvents.push(trimmed);
+    if (rawEvents.length > 5000) rawEvents.shift();
+
+    const key = `${obj.source}|${obj.mac}`;
+    const prev = drones.get(key) || {};
+    drones.set(key, {
+      ...prev,
+      ...obj,
+      _seenAt: Date.now()
+    });
+    render();
+  }
+
+  function render() {
+    const now = Date.now();
+    const rows = Array.from(drones.values()).sort((a, b) => b._seenAt - a._seenAt);
+
+    let activeCount = 0;
+    let strongest = null;
+
+    for (const d of rows) {
+      if (now - d._seenAt <= 10000) {
+        activeCount++;
+        if (strongest === null || d.rssi > strongest) strongest = d.rssi;
+      }
+    }
+
+    $("statActive").textContent = String(activeCount);
+    $("statTotal").textContent = String(rows.length);
+    $("statRssi").textContent = strongest !== null ? `${strongest} dBm` : "—";
+    $("statEvents").textContent = String(eventCount);
+
+    const tbody = $("droneBody");
+    if (rows.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:22px;">
+        Listening for OpenDroneID (Wi-Fi/BLE) and DJI Wi-Fi frames...</td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = rows.map((d) => {
+      const ageS = Math.max(0, Math.floor((now - d._seenAt) / 1000));
+      const isFresh = ageS <= 10;
+      const cls = isFresh ? "fresh" : "stale";
+      const src = escHtml(d.source || "unknown");
+      const idLabel = d.drone_id
+        ? escHtml(d.drone_id)
+        : (d.ssid ? escHtml(d.ssid) : "—");
+      const opId = d.operator_id ? escHtml(d.operator_id) : "—";
+      const ch = d.channel ? String(d.channel) : "BLE";
+      const rssi = typeof d.rssi === "number" ? d.rssi : -100;
+      const pct = rssiPercent(rssi);
+      const col = rssiColor(rssi);
+      const alt = d.alt_m !== null && d.alt_m !== undefined ? Number(d.alt_m).toFixed(1) : "—";
+      const spd = d.speed_mps !== null && d.speed_mps !== undefined ? Number(d.speed_mps).toFixed(2) : "—";
+
+      return `<tr class="${cls}">
+        <td><span class="src-badge src-${src}">${src}</span></td>
+        <td class="mono"><strong>${idLabel}</strong></td>
+        <td class="mono">${opId}</td>
+        <td class="mono">${escHtml(d.mac)}</td>
+        <td class="mono">${escHtml(ch)}</td>
+        <td>
+          <div class="rssi-cell">
+            <div class="rssi-bar-bg"><div class="rssi-bar-fill" style="width:${pct}%;background:${col};"></div></div>
+            <span class="mono">${rssi} dBm</span>
+          </div>
+        </td>
+        <td class="mono">${formatCoordLink(d.lat, d.lon)}</td>
+        <td class="mono">${alt}</td>
+        <td class="mono">${spd}</td>
+        <td class="mono">${formatCoordLink(d.pilot_lat, d.pilot_lon)}</td>
+        <td class="mono">${ageS}s</td>
+      </tr>`;
+    }).join("");
+  }
+
+  async function sendSerial(text) {
+    if (!writer) return;
+    const enc = new TextEncoder();
+    await writer.write(enc.encode(text));
+  }
+
+  async function disconnect() {
+    keepReading = false;
+    try { if (reader) await reader.cancel(); } catch {}
+    try { if (readableClosed) await readableClosed; } catch {}
+    try { if (writer) writer.releaseLock(); } catch {}
+    try { if (port) await port.close(); } catch {}
+    reader = null;
+    readableClosed = null;
+    writer = null;
+    port = null;
+    $("connBadge").textContent = "Disconnected";
+    $("connBadge").classList.remove("live");
+    $("btnConnect").textContent = "Connect CH340";
+    $("btnStatus").disabled = true;
+    $("btnVerbose").disabled = true;
+  }
+
+  async function connect() {
+    if (port) {
+      await disconnect();
+      return;
+    }
+    try {
+      port = await navigator.serial.requestPort();
+      const baudRate = parseInt($("baudSelect").value, 10) || 115200;
+      await port.open({ baudRate });
+
+      $("connBadge").textContent = `Connected @ ${baudRate}`;
+      $("connBadge").classList.add("live");
+      $("btnConnect").textContent = "Disconnect";
+      $("btnStatus").disabled = false;
+      $("btnVerbose").disabled = false;
+
+      writer = port.writable.getWriter();
+      /* Ensure firmware is in NDJSON mode and request initial status */
+      await sendSerial("j\ns\n");
+
+      const decoder = new TextDecoderStream();
+      readableClosed = port.readable.pipeTo(decoder.writable).catch(() => {});
+      reader = decoder.readable.getReader();
+      keepReading = true;
+
+      let buffer = "";
+      while (keepReading) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        const lines = buffer.split(/\r?\n/);
+        buffer = lines.pop() || "";
+        for (const l of lines) handleJsonLine(l);
+      }
+    } catch (err) {
+      appendLog(`[VIEWER] ${err.message || err}`);
+      await disconnect();
+    }
+  }
+
+  $("btnConnect").addEventListener("click", connect);
+  $("btnStatus").addEventListener("click", () => sendSerial("s\n"));
+  $("btnVerbose").addEventListener("click", () => sendSerial("v\n"));
+  $("btnClear").addEventListener("click", () => {
+    drones.clear();
+    eventCount = 0;
+    if (writer) sendSerial("c\n");
+    render();
+  });
+  $("btnPauseLog").addEventListener("click", () => {
+    logPaused = !logPaused;
+    $("btnPauseLog").textContent = logPaused ? "Resume Log" : "Pause Log";
+  });
+  $("btnClearLog").addEventListener("click", () => { $("log").textContent = ""; });
+  $("btnExport").addEventListener("click", () => {
+    const blob = new Blob([rawEvents.join("\n") + "\n"], { type: "application/x-ndjson" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `drone_detections_${new Date().toISOString().replace(/[:.]/g, "-")}.ndjson`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $("btnDemo").addEventListener("click", () => {
+    const t = Date.now();
+    const samples = [
+      { timestamp_ms: t, source: "dji_wifi", mac: "04:A8:5A:12:34:56", rssi: -39, channel: 6,
+        drone_id: "DJI-Flip-8A2C", operator_id: null, lat: null, lon: null, alt_m: null,
+        speed_mps: null, pilot_lat: null, pilot_lon: null, ssid: "DJI-Flip-8A2C" },
+      { timestamp_ms: t + 120, source: "wifi_rid", mac: "60:60:1F:11:22:33", rssi: -56, channel: 6,
+        drone_id: "1581F5FJD23010000123", operator_id: "GBR-OP-1234567890",
+        lat: 51.507351, lon: -0.127758, alt_m: 45.5, speed_mps: 12.5,
+        pilot_lat: 51.5070, pilot_lon: -0.1280 },
+      { timestamp_ms: t + 240, source: "ble_rid", mac: "DE:AD:BE:EF:01:02", rssi: -68, channel: 0,
+        drone_id: "UK-CAA-DEMO-01", operator_id: "GBR-OP-DEMO",
+        lat: 51.5081, lon: -0.1262, alt_m: 22.0, speed_mps: 4.25,
+        pilot_lat: 51.5075, pilot_lon: -0.1268 }
+    ];
+    for (const s of samples) handleJsonLine(JSON.stringify(s));
+  });
+
+  setInterval(render, 1000);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+menu "Drone Detector (Phase 1 RID Sniffer)"
+
+    config RID_LED_GPIO
+        int "Status LED GPIO pin (-1 to disable)"
+        range -1 33
+        default 2
+        help
+            GPIO connected to the on-board status LED (GPIO2 on most ESP-WROOM-32D dev boards).
+
+    config RID_LED_ACTIVE_HIGH
+        bool "Status LED is active-high"
+        default y
+        help
+            Uncheck if your board's LED turns on when GPIO is driven LOW.
+
+    config RID_WIFI_DWELL_MS
+        int "Wi-Fi channel dwell time (ms)"
+        range 80 500
+        default 180
+        help
+            Base time spent listening on each 2.4 GHz Wi-Fi channel (channels 1-13).
+
+    config RID_WIFI_CH6_MULT
+        int "Channel 6 priority dwell multiplier"
+        range 1 5
+        default 2
+        help
+            Multiplier applied to dwell time on channel 6, where ASTM F3411 Wi-Fi Beacon
+            and NAN Remote ID transmissions are concentrated.
+
+    config RID_BLE_SLICE_MS
+        int "BLE passive scan slice duration (ms)"
+        range 150 2000
+        default 450
+        help
+            Duration of each passive BLE scanning window between Wi-Fi channel groups.
+
+    config RID_BLE_EVERY_N_CH
+        int "Run BLE scan slice after every N Wi-Fi channels"
+        range 1 13
+        default 4
+        help
+            Number of Wi-Fi channels scanned before yielding the 2.4 GHz radio to a BLE
+            passive scan slice.
+
+    config RID_EMIT_THROTTLE_MS
+        int "Minimum ms between repeated NDJSON lines per drone"
+        range 0 5000
+        default 500
+        help
+            Limits duplicate serial output for high-rate beacons while still emitting
+            immediately when new telemetry fields arrive.
+
+endmenu
