@@ -1,5 +1,7 @@
 # esp32-drone-detector
 
+![esp32-drone-detector schematic banner](docs/banner.jpg)
+
 A strictly **passive, receive-only** 2.4 GHz drone detector built for cheap classic ESP32 development boards (`ESP-WROOM-32D` + `CH340`, ~£4) with **zero external SDR hardware**.
 
 It combines two standalone ESP-IDF firmware phases that share a unified **NDJSON** serial stream and a zero-dependency **WebSerial live dashboard**:
@@ -61,6 +63,8 @@ Tested on **Binghe `ESP-WROOM-32D` (`ESP32-D0WD-V3`, 4 MB flash, `CH340` UART)**
 ├── components/
 │   ├── odid_parser/          # Pure C99 OpenDroneID + DJI IE parser & drone tracker
 │   └── ocusync_dsp/          # Pure C99 periodic-folded OFDM CP autocorrelation DSP
+├── docs/
+│   └── banner.jpg            # Repository schematic hero banner
 ├── tests/                    # Host-side C unit tests (macOS / Linux, no ESP32 needed)
 ├── tools/
 │   └── viewer.html           # Offline single-file WebSerial companion dashboard
